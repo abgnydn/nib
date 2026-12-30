@@ -48,7 +48,7 @@ jobs:
 
   macos-overlay:
     name: macos (full suite incl. AXUI overlay)
-    runs-on: macos-14
+    runs-on: macos-15
     defaults:
       run:
         shell: bash
@@ -64,4 +64,12 @@ jobs:
         run: touch shell/src-tauri/resources/Qwen3-0.6B-Q4_K_M.gguf
       - name: Rust tests (llm + overlay)
         working-directory: shell/src-tauri
-        run: cargo test --features llm,overlay --lib
+        run: |
+          # The vendored cpp-httplib in llama-cpp-sys-2 predates OpenSSL 4.
+          # Keep the maintained 3.x LTS ABI for this existing dependency.
+          brew list --versions openssl@3 >/dev/null || brew install openssl@3
+          export OPENSSL_ROOT_DIR="$(brew --prefix openssl@3)"
+          export PKG_CONFIG_PATH="$OPENSSL_ROOT_DIR/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+          "$OPENSSL_ROOT_DIR/bin/openssl" version
+          pkg-config --modversion openssl | grep '^3\.'
+          cargo test --features llm,overlay --lib
